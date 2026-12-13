@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+from pathlib import Path
 import unittest
 
 from streamlit.testing.v1 import AppTest
 
+APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
+
 
 class StreamlitAppTests(unittest.TestCase):
     def test_initial_render_shows_disclaimer_and_prompt(self) -> None:
-        at = AppTest.from_file("app.py", default_timeout=30)
+        at = AppTest.from_file(APP_PATH, default_timeout=30)
         at.run()
 
         self.assertFalse(at.exception)
@@ -16,7 +19,7 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertTrue(any("Upload an image" in info.value for info in at.info))
 
     def test_synthetic_phantom_inference_and_threshold_update(self) -> None:
-        at = AppTest.from_file("app.py", default_timeout=60)
+        at = AppTest.from_file(APP_PATH, default_timeout=60)
         at.run()
 
         at.sidebar.radio[0].set_value("Synthetic phantom (demo)").run()
@@ -39,7 +42,7 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertEqual(threshold_metric.value, "85%")
 
     def test_sidebar_model_inspection(self) -> None:
-        at = AppTest.from_file("app.py", default_timeout=60)
+        at = AppTest.from_file(APP_PATH, default_timeout=60)
         at.run()
 
         inspect_buttons = [b for b in at.sidebar.button if b.label == "Inspect loaded model"]

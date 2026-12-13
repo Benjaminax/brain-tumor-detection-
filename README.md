@@ -18,11 +18,11 @@ A Streamlit research application that runs a bundled binary CNN on brain MRI ima
 
 ## Run locally
 
-Use Python 3.11, which matches `runtime.txt` and is supported by `tensorflow==2.16.1`.
+Supports Python 3.11–3.14 (matching TensorFlow 2.16.1–2.22.0).
 
 ```powershell
-py -3.11 -m venv .venv311
-.\.venv311\Scripts\Activate.ps1
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
@@ -32,15 +32,14 @@ Open the local URL printed by Streamlit, then upload a JPEG or PNG image (maximu
 
 ## Deploy on Streamlit Community Cloud
 
-1. Ensure the repository (`Benjaminax/brain-tumor-detection-`) is pushed to GitHub on `main`, including `app.py`, `requirements.txt`, `runtime.txt`, `.streamlit/config.toml`, `logo/brain.png`, `model/inference.py`, and `model/models/best_model.keras`.
+1. Ensure the repository (`Benjaminax/brain-tumor-detection-`) is pushed to GitHub on `main`, including `app.py`, `requirements.txt`, `.streamlit/config.toml`, `logo/brain.png`, `model/inference.py`, and `model/models/best_model.keras`.
 2. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/) with your GitHub account.
 3. Click **Create app** (or **New app**) → **Deploy a public app from GitHub** (or grant repo access if private).
 4. Configure the deployment settings:
    - **Repository:** `Benjaminax/brain-tumor-detection-`
    - **Branch:** `main`
    - **Main file path:** `app.py`
-   - Under **Advanced settings**, confirm **Python version** is `3.11` (matching `runtime.txt`).
-5. Click **Deploy!** Streamlit Community Cloud installs dependencies from `requirements.txt` and launches `app.py`.
+5. Click **Deploy!** Streamlit Community Cloud installs dependencies from `requirements.txt` (compatible with its default Python 3.14 runtime as well as Python 3.11–3.13) and launches `app.py`.
 
 The serialized model is about 14 MB. Source training datasets are not included; the deployed app only needs the saved model.
 
