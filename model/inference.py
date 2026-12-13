@@ -12,6 +12,7 @@ from PIL import Image, ImageOps
 
 
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "best_model.keras"
+SAMPLES_DIR = Path(__file__).resolve().parent.parent / "samples"
 MODEL_IMAGE_SIZE = 50
 PREPROCESS_IMAGE_SIZE = 128
 MAX_IMAGE_DIMENSION = 8192
@@ -358,6 +359,22 @@ def generate_synthetic_mri(
     output = BytesIO()
     Image.fromarray(rgb).save(output, format="PNG")
     return output.getvalue()
+
+
+def list_sample_images(samples_dir: Path | None = None) -> list[Path]:
+    """Return sorted paths to bundled example MRI scan files."""
+    directory = samples_dir or SAMPLES_DIR
+    if not directory.is_dir():
+        return []
+    allowed_suffixes = {".jpg", ".jpeg", ".png"}
+    return sorted(
+        (
+            path
+            for path in directory.iterdir()
+            if path.is_file() and path.suffix.lower() in allowed_suffixes
+        ),
+        key=lambda p: p.name.lower(),
+    )
 
 
 def _find_last_conv_layer_name(layers: list[Any]) -> str | None:

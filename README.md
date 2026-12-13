@@ -9,11 +9,11 @@ A Streamlit research application that runs a bundled binary CNN on brain MRI ima
 
 ## Features
 
-- **Single-scan analysis:** Upload JPEG/PNG scans (up to 10 MB) or switch to the built-in **Synthetic phantom (demo)** in the sidebar to test the pipeline without external files.
+- **Single-scan analysis:** Upload JPEG/PNG scans (up to 10 MB), browse the 6 bundled scans under **Example MRI scans (bundled)**, or switch to **Synthetic phantom (demo)** in the sidebar.
 - **Contour crop inspection:** Displays the `128 × 128` scan with the detected Otsu bounding box alongside the cropped model input and pixel intensity metadata.
 - **Grad-CAM activation overlay:** Visualizes spatial gradients from the model's final `Conv2D` layer (`conv2d_1`) overlaid on the cropped input for research interpretability.
 - **Interactive threshold tuning:** Adjust the decision threshold (`0.10`–`0.90`, default `0.50`) in the sidebar and immediately inspect updated classifications without re-running inference.
-- **Batch screening & CSV export:** Upload multiple scans in the **Batch analysis** tab, track progress, and download predictions as `mri_batch_predictions.csv`.
+- **Batch screening & CSV export:** Upload multiple scans or run one-click batch evaluation on all 6 bundled example scans in the **Batch analysis** tab, then download `mri_batch_predictions.csv`.
 - **Session history & model inspector:** Review recent single-scan runs in-session and inspect loaded model metadata from the sidebar.
 
 ## Run locally
@@ -59,6 +59,7 @@ The displayed tumor-class score is the model's raw sigmoid output. It has not be
 app.py                          Streamlit interface (single scan, batch, Grad-CAM, sidebar)
 model/inference.py              Preprocessing, TensorFlow inference, and Grad-CAM helpers
 model/models/best_model.keras   Bundled binary CNN model
+samples/                        Bundled example brain MRI scans (6 JPEG samples)
 tests/test_inference.py         Unit tests for preprocessing, thresholding, and Grad-CAM helpers
 tests/test_integration.py       End-to-end tests against best_model.keras
 tests/test_app.py               Streamlit AppTest UI and interaction tests

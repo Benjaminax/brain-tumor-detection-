@@ -8,6 +8,7 @@ from model.inference import (
     analyze_image,
     generate_synthetic_mri,
     get_model_info,
+    list_sample_images,
     load_model,
 )
 
@@ -24,6 +25,25 @@ class ModelIntegrationTests(unittest.TestCase):
         self.assertGreater(info["layer_count"], 0)
         self.assertGreater(info["total_params"] or 0, 0)
         self.assertIsNotNone(info["last_conv_layer"])
+
+    def test_bundled_example_scans_classify_and_produce_gradcam(self) -> None:
+        sample_paths = list_sample_images()
+        self.assertEqual(len(sample_paths), 6)
+
+        for path in sample_paths:
+            prepared, result = analyze_image(
+                self.model,
+                path.read_bytes(),
+                threshold=0.5,
+                include_gradcam=True,
+            )
+            self.assertEqual(prepared.model_input.shape, (1, 50, 50, 3))
+            self.assertTrue(np.isfinite(result.score))
+            self.assertIsNotNone(result.gradcam_overlay_rgb)
+            if "_no" in path.name.lower():
+                self.assertFalse(result.positive, f"Expected negative for {path.name}")
+            else:
+                self.assertTrue(result.positive, f"Expected positive for {path.name}")
 
     def test_end_to_end_inference_and_gradcam_on_synthetic_scans(self) -> None:
         for has_lesion in (True, False):

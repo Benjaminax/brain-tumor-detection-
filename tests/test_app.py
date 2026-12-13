@@ -52,6 +52,30 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertTrue(len(at.sidebar.json) >= 1)
 
+    def test_bundled_example_scan_and_batch_mode(self) -> None:
+        at = AppTest.from_file(APP_PATH, default_timeout=60)
+        at.run()
+
+        at.sidebar.radio[0].set_value("Example MRI scans (bundled)").run()
+        self.assertFalse(at.exception)
+        self.assertGreaterEqual(len(at.sidebar.selectbox), 1)
+
+        analyze_buttons = [b for b in at.button if b.label == "Analyze image"]
+        self.assertEqual(len(analyze_buttons), 1)
+        analyze_buttons[0].click().run()
+        self.assertFalse(at.exception)
+        self.assertIn("Tumor-class score", [m.label for m in at.metric])
+
+        batch_sample_buttons = [
+            b for b in at.button if b.label.startswith("Run batch on bundled examples")
+        ]
+        self.assertEqual(len(batch_sample_buttons), 1)
+        batch_sample_buttons[0].click().run()
+        self.assertFalse(at.exception)
+        self.assertIn("Images processed", [m.label for m in at.metric])
+        processed = next(m for m in at.metric if m.label == "Images processed")
+        self.assertEqual(processed.value, "6")
+
 
 if __name__ == "__main__":
     unittest.main()

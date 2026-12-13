@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import hashlib
 from io import StringIO
+from pathlib import Path
 from typing import Any
 
 import streamlit as st
@@ -15,6 +16,7 @@ from model.inference import (
     classify_score,
     generate_synthetic_mri,
     get_model_info,
+    list_sample_images,
     load_model,
     prepare_image_detailed,
 )
@@ -68,17 +70,32 @@ def _render_styles() -> None:
 
 
 def _render_sidebar() -> dict[str, Any]:
+    sample_paths = list_sample_images()
     with st.sidebar:
         st.header("Analysis controls")
+        source_options = ["Upload image"]
+        if sample_paths:
+            source_options.append("Example MRI scans (bundled)")
+        source_options.append("Synthetic phantom (demo)")
+
         input_source = st.radio(
             "Input source",
-            options=["Upload image", "Synthetic phantom (demo)"],
+            options=source_options,
             index=0,
-            help="Upload your own JPEG/PNG scan or test the pipeline with a synthetic phantom.",
+            help="Upload your own scan, pick a bundled example MRI, or use a synthetic phantom.",
         )
 
+        selected_sample: Path | None = None
         phantom_variant = "Lesion-like phantom"
-        if input_source == "Synthetic phantom (demo)":
+        if input_source == "Example MRI scans (bundled)" and sample_paths:
+            sample_by_name = {path.name: path for path in sample_paths}
+            chosen_name = st.selectbox(
+                "Example MRI scan",
+                options=list(sample_by_name.keys()),
+                help="Bundled example MRI scans included for quick evaluation.",
+            )
+            selected_sample = sample_by_name[chosen_name]
+        elif input_source == "Synthetic phantom (demo)":
             phantom_variant = st.selectbox(
                 "Phantom preset",
                 options=["Lesion-like phantom", "Baseline phantom"],
@@ -117,6 +134,8 @@ def _render_sidebar() -> dict[str, Any]:
 
     return {
         "input_source": input_source,
+        "selected_sample": selected_sample,
+        "sample_paths": sample_paths,
         "phantom_variant": phantom_variant,
         "threshold": float(threshold),
         "show_crop_box": show_crop_box,
@@ -124,7 +143,13 @@ def _render_sidebar() -> dict[str, Any]:
     }
 
 
-def _resolve_single_input(settings: dict[str, Any]) -> tuple[bytes | None, str | None, bool]:
+def _resolve_single_input(settings: dict[str, Any]) -> tuple[bytes | None, str | None, str]:
+    if settings["input_source"] == "Example MRI scans (bundled)":
+        sample_path: Path | None = settings["selected_sample"]
+        if sample_path is None:
+            return None, None, "example"
+        return sample_path.read_bytes(), sample_path.name, "example"
+
     if settings["input_source"] == "Synthetic phantom (demo)":
         has_lesion = settings["phantom_variant"] == "Lesion-like phantom"
         image_bytes = generate_synthetic_mri(has_lesion=has_lesion)
@@ -133,7 +158,7 @@ def _resolve_single_input(settings: dict[str, Any]) -> tuple[bytes | None, str |
             if has_lesion
             else "synthetic_baseline_phantom.png"
         )
-        return image_bytes, filename, True
+        return image_bytes, filename, "synthetic"
 
     uploaded_file = st.file_uploader(
         "Choose an MRI image (JPG or PNG)",
@@ -141,8 +166,8 @@ def _resolve_single_input(settings: dict[str, Any]) -> tuple[bytes | None, str |
         key="single_uploader",
     )
     if uploaded_file is None:
-        return None, None, False
-    return uploaded_file.getvalue(), uploaded_file.name, False
+        return None, None, "upload"
+    return uploaded_file.getvalue(), uploaded_file.name, "upload"
 
 
 def _render_prediction(
@@ -210,12 +235,30 @@ def _record_history(filename: str, score: float, threshold: float, label: str) -
 
 
 def _render_single_tab(settings: dict[str, Any]) -> None:
-    image_bytes, filename, is_synthetic = _resolve_single_input(settings)
+    if settings["input_source"] == "Example MRI scans (bundled)" and settings["sample_paths"]:
+        with st.expander("Bundled example MRI gallery", expanded=True):
+            cols = st.columns(len(settings["sample_paths"]))
+            selected_name = (
+                settings["selected_sample"].name if settings["selected_sample"] else None
+            )
+            for col, path in zip(cols, settings["sample_paths"]):
+                marker = "Selected: " if path.name == selected_name else ""
+                col.image(
+                    str(path),
+                    caption=f"{marker}{path.name}",
+                    width="stretch",
+                )
+
+    image_bytes, filename, source_kind = _resolve_single_input(settings)
     if image_bytes is None or filename is None:
-        st.info("Upload an image (or switch to Synthetic phantom in the sidebar) to enable analysis.")
+        st.info(
+            "Upload an image (or select Example MRI scans / Synthetic phantom in the sidebar) to enable analysis."
+        )
         return
 
-    if is_synthetic:
+    if source_kind == "example":
+        st.caption(f"Using bundled example MRI `{filename}`.")
+    elif source_kind == "synthetic":
         st.caption(
             f"Using in-memory synthetic phantom `{filename}` (not a clinical MRI scan)."
         )
@@ -282,62 +325,92 @@ def _render_single_tab(settings: dict[str, Any]) -> None:
         )
 
 
+def _run_batch(items: list[tuple[str, bytes]], threshold: float) -> list[dict[str, Any]] | None:
+    try:
+        model = get_cached_model()
+    except (FileNotFoundError, ImportError, OSError, ValueError) as error:
+        st.error(f"Analysis could not be completed: {error}")
+        return None
+
+    rows: list[dict[str, Any]] = []
+    progress = st.progress(0.0, text="Processing batch...")
+    for idx, (name, raw_bytes) in enumerate(items, start=1):
+        try:
+            prepared, result = analyze_image(
+                model,
+                raw_bytes,
+                threshold=threshold,
+                include_gradcam=False,
+            )
+            rows.append(
+                {
+                    "file": name,
+                    "status": "ok",
+                    "classification": result.label,
+                    "score": round(result.score, 4),
+                    "threshold": round(threshold, 2),
+                    "contour_found": prepared.contour_found,
+                    "latency_ms": round(result.inference_ms, 1),
+                    "error": "",
+                }
+            )
+        except (OSError, ValueError) as error:
+            rows.append(
+                {
+                    "file": name,
+                    "status": "error",
+                    "classification": "Error",
+                    "score": None,
+                    "threshold": round(threshold, 2),
+                    "contour_found": None,
+                    "latency_ms": None,
+                    "error": str(error),
+                }
+            )
+        progress.progress(idx / len(items), text=f"Processed {idx}/{len(items)} images")
+    return rows
+
+
 def _render_batch_tab(settings: dict[str, Any]) -> None:
+    sample_paths: list[Path] = settings["sample_paths"]
     uploads = st.file_uploader(
         "Upload multiple MRI images (JPG or PNG)",
         type=["jpg", "jpeg", "png"],
         accept_multiple_files=True,
         key="batch_uploader",
     )
-    if not uploads:
-        st.info("Upload two or more JPEG/PNG images to run batch screening and export CSV results.")
-        return
 
-    if st.button("Run batch analysis", type="primary"):
-        try:
-            model = get_cached_model()
-        except (FileNotFoundError, ImportError, OSError, ValueError) as error:
-            st.error(f"Analysis could not be completed: {error}")
-            return
+    col_upload_btn, col_sample_btn = st.columns(2)
+    run_uploads = col_upload_btn.button(
+        "Run batch on uploaded files",
+        type="primary",
+        disabled=not uploads,
+        width="stretch",
+    )
+    run_samples = col_sample_btn.button(
+        f"Run batch on bundled examples ({len(sample_paths)})",
+        disabled=not sample_paths,
+        width="stretch",
+    )
 
-        rows: list[dict[str, Any]] = []
-        progress = st.progress(0.0, text="Processing batch...")
-        for idx, file_obj in enumerate(uploads, start=1):
-            try:
-                prepared, result = analyze_image(
-                    model,
-                    file_obj.getvalue(),
-                    threshold=settings["threshold"],
-                    include_gradcam=False,
-                )
-                rows.append(
-                    {
-                        "file": file_obj.name,
-                        "status": "ok",
-                        "classification": result.label,
-                        "score": round(result.score, 4),
-                        "threshold": round(settings["threshold"], 2),
-                        "contour_found": prepared.contour_found,
-                        "latency_ms": round(result.inference_ms, 1),
-                        "error": "",
-                    }
-                )
-            except (OSError, ValueError) as error:
-                rows.append(
-                    {
-                        "file": file_obj.name,
-                        "status": "error",
-                        "classification": "Error",
-                        "score": None,
-                        "threshold": round(settings["threshold"], 2),
-                        "contour_found": None,
-                        "latency_ms": None,
-                        "error": str(error),
-                    }
-                )
-            progress.progress(idx / len(uploads), text=f"Processed {idx}/{len(uploads)} images")
-
-        st.session_state["batch_results"] = rows
+    if run_uploads and uploads:
+        rows = _run_batch(
+            [(file_obj.name, file_obj.getvalue()) for file_obj in uploads],
+            settings["threshold"],
+        )
+        if rows is not None:
+            st.session_state["batch_results"] = rows
+    elif run_samples and sample_paths:
+        rows = _run_batch(
+            [(path.name, path.read_bytes()) for path in sample_paths],
+            settings["threshold"],
+        )
+        if rows is not None:
+            st.session_state["batch_results"] = rows
+    elif not uploads and not st.session_state.get("batch_results"):
+        st.info(
+            "Upload JPEG/PNG images or click **Run batch on bundled examples** to screen multiple scans and export CSV results."
+        )
 
     batch_rows = st.session_state.get("batch_results")
     if batch_rows:
