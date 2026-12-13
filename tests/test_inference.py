@@ -60,6 +60,7 @@ class PrepareImageTests(unittest.TestCase):
         self.assertTrue(prepared.contour_found)
         self.assertEqual(prepared.source_size, (64, 48))
         self.assertEqual(prepared.annotated_rgb.shape, (128, 128, 3))
+        self.assertEqual(prepared.mask_rgb.shape, (128, 128, 3))
         self.assertGreater(prepared.mean_intensity, 0.0)
 
     def test_blank_image_falls_back_to_full_frame(self) -> None:

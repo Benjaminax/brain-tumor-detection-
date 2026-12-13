@@ -28,6 +28,7 @@ class ImagePreparationResult:
     original_rgb: np.ndarray
     cropped_rgb: np.ndarray
     annotated_rgb: np.ndarray
+    mask_rgb: np.ndarray
     source_size: tuple[int, int]
     crop_box: tuple[int, int, int, int]
     contour_found: bool
@@ -132,7 +133,7 @@ def prepare_image_detailed(image_bytes: bytes) -> ImagePreparationResult:
             annotated_bgr,
             (left, top),
             (max(left, right - 1), max(top, bottom - 1)),
-            (198, 214, 119),  # #77d6c6 in BGR
+            (227, 146, 119),  # #7792E3 in BGR
             1,
         )
     else:
@@ -150,11 +151,14 @@ def prepare_image_detailed(image_bytes: bytes) -> ImagePreparationResult:
     )
     model_input = np.expand_dims(model_image.astype(np.float32) / 255.0, axis=0)
 
+    mask_rgb = cv2.cvtColor(threshold, cv2.COLOR_GRAY2RGB)
+
     return ImagePreparationResult(
         model_input=model_input,
         original_rgb=cv2.cvtColor(bgr_image, cv2.COLOR_BGR2RGB),
         cropped_rgb=cv2.cvtColor(cropped_bgr, cv2.COLOR_BGR2RGB),
         annotated_rgb=cv2.cvtColor(annotated_bgr, cv2.COLOR_BGR2RGB),
+        mask_rgb=mask_rgb,
         source_size=source_size,
         crop_box=crop_box,
         contour_found=contour_found,

@@ -9,12 +9,10 @@ A Streamlit research application that runs a bundled binary CNN on brain MRI ima
 
 ## Features
 
-- **Single-scan analysis:** Upload JPEG/PNG scans (up to 10 MB), browse the 6 bundled scans under **Example MRI scans (bundled)**, or switch to **Synthetic phantom (demo)** in the sidebar.
-- **Contour crop inspection:** Displays the `128 × 128` scan with the detected Otsu bounding box alongside the cropped model input and pixel intensity metadata.
-- **Grad-CAM activation overlay:** Visualizes spatial gradients from the model's final `Conv2D` layer (`conv2d_1`) overlaid on the cropped input for research interpretability.
-- **Interactive threshold tuning:** Adjust the decision threshold (`0.10`–`0.90`, default `0.50`) in the sidebar and immediately inspect updated classifications without re-running inference.
-- **Batch screening & CSV export:** Upload multiple scans or run one-click batch evaluation on all 6 bundled example scans in the **Batch analysis** tab, then download `mri_batch_predictions.csv`.
-- **Session history & model inspector:** Review recent single-scan runs in-session and inspect loaded model metadata from the sidebar.
+- **Menu-driven 4-page UI (`Home`, `Try it out`, `About`, `GitHub`):** Centered title banner (`Brain Tumor Detection Using CNN` with `logo/brain.png`), collapsed sidebar, and navy `#203854` / `#152436` / `#7792E3` styling.
+- **`Home` sample gallery:** Displays the 6 bundled MRI scans in a 3×2 numbered grid (`1`–`6`), lets you pick a sample, and renders the **Mask Threshold**, cropped input, **Grad-CAM** overlay, and classification result.
+- **`Try it out` upload & batch screening:** Upload JPEG/PNG scans (up to 10 MB) or use a synthetic phantom demo, tune the decision threshold (`0.10`–`0.90`), inspect the Otsu bounding box and **Mask Threshold**, or run **Batch screening & CSV export** (`mri_batch_predictions.csv`).
+- **`About` & `GitHub` pages:** Summarizes the CNN preprocessing/architecture, lets you inspect loaded model metadata, and links directly to `Benjaminax/brain-tumor-detection-`.
 
 ## Run locally
 
