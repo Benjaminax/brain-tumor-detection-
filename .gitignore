@@ -1,0 +1,16 @@
+.venv/
+.venv*/
+.vscode/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db
+.streamlit/secrets.toml
+model/cropped/
+model/archive3/
+model/brain_tumor_dataset/
+model/history/
+model/logs/
+model/models/test_model_*.keras
+model/models/best_model_p.keras
