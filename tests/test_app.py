@@ -15,16 +15,16 @@ class StreamlitAppTests(unittest.TestCase):
 
         self.assertFalse(at.exception)
         self.assertTrue(any("Brain Tumor Detection Using CNN" in md.value for md in at.markdown))
-        self.assertEqual(at.selectbox[0].value, "Home")
-        self.assertEqual(len(at.subheader), 6)
+        self.assertEqual(at.segmented_control[0].value, "Home")
 
-        analyze_buttons = [b for b in at.button if b.label == "Analyze"]
+        analyze_buttons = [b for b in at.button if b.label == "Analyze Sample 1"]
         self.assertEqual(len(analyze_buttons), 1)
         analyze_buttons[0].click().run()
 
         self.assertFalse(at.exception)
         metric_labels = [m.label for m in at.metric]
         self.assertIn("Tumor-class score", metric_labels)
+        self.assertIn("Negative complement", metric_labels)
         self.assertIn("Decision threshold", metric_labels)
         self.assertIn("Inference latency", metric_labels)
 
@@ -32,14 +32,14 @@ class StreamlitAppTests(unittest.TestCase):
         at = AppTest.from_file(APP_PATH, default_timeout=60)
         at.run()
 
-        at.selectbox[0].set_value("Try it out").run()
+        at.segmented_control[0].set_value("Try it out").run()
         self.assertFalse(at.exception)
         self.assertTrue(any("Upload a JPEG or PNG" in info.value for info in at.info))
 
         at.radio[0].set_value("Synthetic phantom (demo)").run()
         self.assertFalse(at.exception)
 
-        analyze_buttons = [b for b in at.button if b.label == "Analyze"]
+        analyze_buttons = [b for b in at.button if b.label == "Analyze scan"]
         self.assertEqual(len(analyze_buttons), 1)
         analyze_buttons[0].click().run()
         self.assertFalse(at.exception)
@@ -63,7 +63,7 @@ class StreamlitAppTests(unittest.TestCase):
         at = AppTest.from_file(APP_PATH, default_timeout=60)
         at.run()
 
-        at.selectbox[0].set_value("About").run()
+        at.segmented_control[0].set_value("About").run()
         self.assertFalse(at.exception)
         inspect_buttons = [
             b for b in at.button if b.label == "Inspect loaded model architecture"
@@ -73,7 +73,7 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertTrue(len(at.json) >= 1)
 
-        at.selectbox[0].set_value("GitHub").run()
+        at.segmented_control[0].set_value("GitHub").run()
         self.assertFalse(at.exception)
         self.assertTrue(any("Benjaminax / brain-tumor-detection-" in md.value for md in at.markdown))
 
